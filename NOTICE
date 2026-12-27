@@ -1,0 +1,11 @@
+This plugin contains code from other projects, used under the MIT licence.
+
+python/miot_ble_specv2.py and python/channel.py
+  From https://github.com/clairefiorettiythzr6802-eng/xiaomi-diffuser-ble
+  at commit 96268a53e3c8ba4443dd322ecaede606ec7c89c6, MIT licensed.
+  That project reverse engineered the Xiaomi MIoT BLE Spec-v2 login and data
+  channel for the Xiaomi Smart Scent Diffuser (xiaomi.diffuser.xw002). The files
+  are unmodified.
+
+python/spray.py, index.js and the rest of this plugin are original work, MIT
+licensed as described in LICENSE.

@@ -1,0 +1,56 @@
+{
+  "pluginAlias": "DiffuserSpray",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Exposes a momentary Spray switch. Turning it on makes the diffuser spray once over Bluetooth, then it switches itself back off.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Switch name",
+        "type": "string",
+        "default": "Diffuser Spray"
+      },
+      "address": {
+        "title": "Diffuser Bluetooth address",
+        "type": "string",
+        "default": "AA:BB:CC:DD:EE:FF"
+      },
+      "pythonPath": {
+        "title": "Python with bleak and cryptography",
+        "type": "string",
+        "default": "/home/homebridge/diffuser-key/venv/bin/python"
+      },
+      "keyFile": {
+        "title": "Login key file",
+        "type": "string",
+        "default": "/home/homebridge/.config/xiaomi-diffuser/ltmk.txt",
+        "description": "The gatt_ltmk file written by get_ltmk.py. It is read at run time and never stored in this config."
+      },
+      "stateFile": {
+        "title": "Last-spray timestamp file",
+        "type": "string",
+        "default": "/home/homebridge/.config/xiaomi-diffuser/last-spray.json"
+      },
+      "minGapMinutes": {
+        "title": "Minimum minutes between sprays",
+        "type": "number",
+        "default": 5,
+        "minimum": 0
+      },
+      "spraySeconds": {
+        "title": "Spray length override in seconds",
+        "type": "number",
+        "default": 0,
+        "description": "0 uses the value the diffuser reports, which is normally 4 seconds."
+      },
+      "timeoutSeconds": {
+        "title": "Give up after this many seconds",
+        "type": "number",
+        "default": 120,
+        "minimum": 30
+      }
+    },
+    "required": []
+  }
+}
