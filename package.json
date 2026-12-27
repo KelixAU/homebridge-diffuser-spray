@@ -1,7 +1,7 @@
 {
   "name": "homebridge-diffuser-spray",
-  "version": "0.1.0",
-  "description": "HomeKit momentary switch that makes a Xiaomi Smart Scent Diffuser spray once, over Bluetooth LE",
+  "version": "0.2.0",
+  "description": "HomeKit controls for a Xiaomi Smart Scent Diffuser: a momentary spray switch and an auto switch that sprays every few minutes while on, over Bluetooth LE",
   "main": "index.js",
   "keywords": [
     "homebridge-plugin",

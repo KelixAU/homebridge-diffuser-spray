@@ -2,7 +2,7 @@
   "pluginAlias": "DiffuserSpray",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Exposes a momentary Spray switch. Turning it on makes the diffuser spray once over Bluetooth, then it switches itself back off.",
+  "headerDisplay": "Exposes two switches. 'Spray' makes the diffuser spray once when turned on. 'Auto' keeps spraying every few minutes while it is on, so a HomeKit presence or motion sensor can drive it.",
   "schema": {
     "type": "object",
     "properties": {
@@ -32,11 +32,24 @@
         "type": "string",
         "default": "/home/homebridge/.config/xiaomi-diffuser/last-spray.json"
       },
+      "autoStateFile": {
+        "title": "Auto-switch state file",
+        "type": "string",
+        "default": "/home/homebridge/.config/xiaomi-diffuser/auto.json",
+        "description": "Remembers whether Auto was on, so it resumes after a Homebridge restart."
+      },
       "minGapMinutes": {
         "title": "Minimum minutes between sprays",
         "type": "number",
         "default": 5,
         "minimum": 0
+      },
+      "autoIntervalMinutes": {
+        "title": "Auto spray interval in minutes",
+        "type": "number",
+        "default": 5,
+        "minimum": 1,
+        "description": "How often Auto sprays while it is switched on. Leave empty to use the minimum gap."
       },
       "spraySeconds": {
         "title": "Spray length override in seconds",
@@ -49,6 +62,12 @@
         "type": "number",
         "default": 120,
         "minimum": 30
+      },
+      "powerOnly": {
+        "title": "Power cycle only, no spray command",
+        "type": "boolean",
+        "default": false,
+        "description": "Only for units that spray when they power on. The diffuser this was built for does not, so leave it off."
       }
     },
     "required": []

@@ -1,13 +1,18 @@
 # homebridge-diffuser-spray
 
-A HomeKit momentary switch for the **Xiaomi Smart Scent Diffuser**
-(`xiaomi.diffuser.xw2iv`, sold as MJXFJ03XW). Turning the switch on makes the
-diffuser spray once, over Bluetooth, then the switch turns itself back off.
+HomeKit controls for the **Xiaomi Smart Scent Diffuser** (`xiaomi.diffuser.xw2iv`,
+sold as MJXFJ03XW). Two switches:
 
-It talks to the unit directly over BLE from the Homebridge host, using the
+- **Spray**: turning it on makes the diffuser spray once, then the switch turns
+  itself back off.
+- **Auto**: while it is on, the diffuser sprays once every few minutes. This is
+  the one to drive from a presence or motion sensor, so the unit only scents a
+  room while someone is in it.
+
+It talks to the unit directly over Bluetooth from the Homebridge host, using the
 MIoT BLE Spec-v2 login. No Xiaomi gateway, no cloud at run time.
 
-## What it does on a press
+## What a spray does
 
 1. Connect to the diffuser and log in with the key file.
 2. Read the current power state and the spray length.
@@ -17,11 +22,26 @@ MIoT BLE Spec-v2 login. No Xiaomi gateway, no cloud at run time.
 6. If it was off at the start, switch it back off.
 
 If the diffuser was already on, it only fires the action and leaves the power
-alone. A minimum gap between presses is enforced, so a busy room does not
-become a scent fog. The gap is stored in a timestamp file, so it survives a
-Homebridge restart.
+alone. A minimum gap between sprays is enforced in the worker with a timestamp
+file, so it survives a Homebridge restart and a manual press cannot double up
+with an Auto spray.
 
 Typical press to scent: about 20 seconds, most of it the Bluetooth login.
+
+## The Auto switch
+
+Turn it on and the plugin sprays immediately, then again every
+`autoIntervalMinutes` while it stays on. Turn it off and the timer stops. Its
+state is remembered in a file, so it comes back on after a Homebridge restart.
+
+The intended automations:
+
+- Presence or motion detected, turn **Auto** on.
+- No presence for a while, turn **Auto** off.
+
+The unit's own timed spray is separate and keeps running whenever the unit is
+switched on. This plugin cannot turn that off. What it gives you is on-demand
+dosing plus an occupancy-driven cadence.
 
 ## Requirements
 
@@ -29,9 +49,9 @@ Typical press to scent: about 20 seconds, most of it the Bluetooth login.
 - The 32-byte `gatt_ltmk` login key for that unit, saved to a file. It comes
   from your own Xiaomi account; see the project that produced it:
   https://github.com/truclk/ha-xiaomi-smart-scent-diffuser (`tools/get_ltmk.py`).
-- A Python 3 with `bleak` and `cryptography` installed. A virtual environment
-  works well: `python3 -m venv venv && ./venv/bin/pip install bleak cryptography`.
-- Homebridge 1.6 or newer. Tested on Homebridge with Node 22 and newer.
+- A Python 3 with `bleak` and `cryptography`. A virtual environment works well:
+  `python3 -m venv venv && ./venv/bin/pip install bleak cryptography`.
+- Homebridge 1.6 or newer.
 
 The key is read from the file at run time. It is never part of the config and
 never goes into the plugin directory.
@@ -43,8 +63,7 @@ cd /var/lib/homebridge
 npm install --no-fund --no-audit "github:KelixAU/homebridge-diffuser-spray"
 ```
 
-Restart Homebridge, then add the platform block below to the config, either in
-the Homebridge UI's settings page or by hand.
+Restart Homebridge, then add the platform block below to the config.
 
 ## Config
 
@@ -58,8 +77,9 @@ the Homebridge UI's settings page or by hand.
       "pythonPath": "/home/homebridge/diffuser-key/venv/bin/python",
       "keyFile": "/home/homebridge/.config/xiaomi-diffuser/ltmk.txt",
       "stateFile": "/home/homebridge/.config/xiaomi-diffuser/last-spray.json",
+      "autoStateFile": "/home/homebridge/.config/xiaomi-diffuser/auto.json",
       "minGapMinutes": 5,
-      "spraySeconds": 0
+      "autoIntervalMinutes": 5
     }
   ]
 }
@@ -67,29 +87,28 @@ the Homebridge UI's settings page or by hand.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `name` | Diffuser Spray | Switch name in HomeKit |
+| `name` | Diffuser Spray | Base name; Auto becomes "Diffuser Spray Auto" |
 | `address` | AA:BB:CC:DD:EE:FF | The diffuser's Bluetooth address |
 | `pythonPath` | /home/homebridge/diffuser-key/venv/bin/python | Python with bleak and cryptography |
 | `keyFile` | /home/homebridge/.config/xiaomi-diffuser/ltmk.txt | Login key, read at run time |
 | `stateFile` | /home/homebridge/.config/xiaomi-diffuser/last-spray.json | Last-spray timestamp |
-| `minGapMinutes` | 5 | Minimum gap between sprays, 0 disables it |
+| `autoStateFile` | /home/homebridge/.config/xiaomi-diffuser/auto.json | Auto on or off, across restarts |
+| `minGapMinutes` | 5 | Minimum gap between any two sprays |
+| `autoIntervalMinutes` | same as gap | How often Auto sprays |
 | `spraySeconds` | 0 | 0 uses the length the diffuser reports |
 | `timeoutSeconds` | 120 | Kill the worker if it takes longer |
-
-## Using it
-
-Add the switch to a HomeKit automation as the action: any motion sensor,
-door sensor or scene can turn it on, and the minimum gap protects against
-repeats. You can also press it by hand in the Home app.
+| `powerOnly` | false | Only for units that spray on power-up |
 
 ## Notes and limits
 
-- The diffuser accepts **one** Bluetooth connection at a time. While a press is
-  running, the Mi Home app on a phone cannot reach it. Outside a press nothing
-  is held, so Mi Home works normally.
-- Its timed spray keeps running while the unit is on. This plugin does not and
-  cannot turn that off; it only adds single doses on demand.
-- The unit's spray interval has three values only, 10, 15 and 20 minutes.
+- The diffuser accepts **one** Bluetooth connection at a time. While a spray is
+  running, the Mi Home app on a phone cannot reach it. Outside a spray nothing
+  is held.
+- Its timed spray keeps running while the unit is on, at 10, 15 or 20 minutes.
+  There is no way to switch that off; the unit clamps any other interval back to
+  20.
+- With Auto at 5 minutes, expect a spray every 5 minutes while a room is
+  occupied, which is a lot of scent. 10 or 15 is gentler.
 
 ## Licence
 

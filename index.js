@@ -1,11 +1,13 @@
 'use strict';
 
 const { spawn } = require('child_process');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const PLUGIN_NAME = 'homebridge-diffuser-spray';
 const PLATFORM_NAME = 'DiffuserSpray';
+const AUTO_SUBTYPE = 'auto';
 
 function expandHome(p) {
   if (!p) return p;
@@ -23,6 +25,7 @@ function buildArgs(opts) {
     '--gap', String(opts.gapMinutes),
   ];
   if (opts.spraySeconds) args.push('--spray-seconds', String(opts.spraySeconds));
+  if (opts.powerOnly) args.push('--power-only');
   return args;
 }
 
@@ -60,6 +63,21 @@ function runSpray(opts) {
   });
 }
 
+function readAutoState(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')).auto === true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function writeAutoState(file, value) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ auto: !!value }));
+  } catch (err) { /* not fatal */ }
+}
+
 class DiffuserSprayPlatform {
   constructor(log, config, api) {
     this.log = log;
@@ -67,7 +85,10 @@ class DiffuserSprayPlatform {
     this.api = api;
     this.cached = [];
     this.busy = false;
-    this.service = null;
+    this.timer = null;
+    this.autoOn = false;
+    this.sprayService = null;
+    this.autoService = null;
 
     if (!config) {
       return;
@@ -83,9 +104,23 @@ class DiffuserSprayPlatform {
       gapMinutes: Number(this.config.minGapMinutes === undefined ? 5 : this.config.minGapMinutes),
       spraySeconds: Number(this.config.spraySeconds || 0),
       timeoutSeconds: Number(this.config.timeoutSeconds || 120),
+      powerOnly: this.config.powerOnly === true,
     };
+    this.autoStateFile = expandHome(
+      this.config.autoStateFile || '/home/homebridge/.config/xiaomi-diffuser/auto.json');
+    this.autoIntervalMinutes = Number(
+      this.config.autoIntervalMinutes === undefined
+        ? this.opts.gapMinutes
+        : this.config.autoIntervalMinutes);
 
-    api.on('didFinishLaunching', () => this.publish());
+    api.on('didFinishLaunching', () => {
+      this.publish();
+      if (readAutoState(this.autoStateFile)) {
+        this.log.info('Auto spray was on before the restart, resuming it.');
+        this.startAuto();
+      }
+    });
+    api.on('shutdown', () => this.clearTimer());
   }
 
   configureAccessory(accessory) {
@@ -109,44 +144,92 @@ class DiffuserSprayPlatform {
       .setCharacteristic(this.api.hap.Characteristic.Model, 'xiaomi.diffuser.xw2iv')
       .setCharacteristic(this.api.hap.Characteristic.SerialNumber, this.opts.address);
 
-    this.service = this.accessory.getService(this.api.hap.Service.Switch)
+    this.sprayService = this.accessory.getService(this.api.hap.Service.Switch)
       || this.accessory.addService(this.api.hap.Service.Switch, this.name);
-    this.service
+    this.sprayService
       .getCharacteristic(this.api.hap.Characteristic.On)
-      .onSet((value) => this.handleSet(value));
+      .onSet((value) => this.handleSpraySet(value));
 
-    this.log.info('Spray switch ready for %s', this.opts.address);
+    this.autoService = this.accessory.getServiceById(this.api.hap.Service.Switch, AUTO_SUBTYPE)
+      || this.accessory.addService(this.api.hap.Service.Switch, this.name + ' Auto', AUTO_SUBTYPE);
+    this.autoService
+      .getCharacteristic(this.api.hap.Characteristic.On)
+      .onSet((value) => this.handleAutoSet(value));
+
+    this.log.info('Spray switch ready for %s (auto every %s min)',
+      this.opts.address, this.autoIntervalMinutes);
   }
 
-  async handleSet(value) {
-    if (!value) {
-      return;
-    }
+  async sprayOnce(reason) {
     if (this.busy) {
-      this.log.info('Already spraying, ignoring this press.');
+      this.log.info('Skipping %s spray: one is already running.', reason);
       return;
     }
     this.busy = true;
-    this.service.updateCharacteristic(this.api.hap.Characteristic.On, true);
     try {
       const result = await runSpray(this.opts);
       if (result.code === 0) {
-        this.log.info('Sprayed once.');
+        this.log.info('[%s] sprayed once.', reason);
       } else if (result.code === 3) {
-        this.log.info('Skipped: minimum gap has not passed yet.');
+        this.log.info('[%s] skipped: minimum gap has not passed yet.', reason);
       } else {
         const tail = (result.stderr || result.stdout || '').trim().split('\n').slice(-3).join(' | ');
-        this.log.warn('Spray failed (exit %s): %s', result.code, tail || 'no output');
+        this.log.warn('[%s] spray failed (exit %s): %s', reason, result.code, tail || 'no output');
       }
     } catch (err) {
-      this.log.error('Spray failed: %s', err.message);
+      this.log.error('[%s] spray failed: %s', reason, err.message);
     } finally {
       this.busy = false;
-      setTimeout(() => {
-        try {
-          this.service.updateCharacteristic(this.api.hap.Characteristic.On, false);
-        } catch (err) { /* accessory may be gone */ }
-      }, 1500);
+    }
+  }
+
+  async handleSpraySet(value) {
+    if (!value) {
+      return;
+    }
+    await this.sprayOnce('manual');
+    setTimeout(() => {
+      try {
+        this.sprayService.updateCharacteristic(this.api.hap.Characteristic.On, false);
+      } catch (err) { /* accessory may be gone */ }
+    }, 1500);
+  }
+
+  async handleAutoSet(value) {
+    if (value) {
+      this.startAuto();
+    } else {
+      this.stopAuto();
+    }
+  }
+
+  startAuto() {
+    this.autoOn = true;
+    writeAutoState(this.autoStateFile, true);
+    try {
+      this.autoService.updateCharacteristic(this.api.hap.Characteristic.On, true);
+    } catch (err) { /* not published yet */ }
+    this.clearTimer();
+    this.sprayOnce('auto-start');
+    const ms = Math.max(1, this.autoIntervalMinutes) * 60 * 1000;
+    this.timer = setInterval(() => this.sprayOnce('auto'), ms);
+    this.log.info('Auto spray on, every %s minutes.', this.autoIntervalMinutes);
+  }
+
+  stopAuto() {
+    this.autoOn = false;
+    writeAutoState(this.autoStateFile, false);
+    this.clearTimer();
+    try {
+      this.autoService.updateCharacteristic(this.api.hap.Characteristic.On, false);
+    } catch (err) { /* not published yet */ }
+    this.log.info('Auto spray off.');
+  }
+
+  clearTimer() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
     }
   }
 }
