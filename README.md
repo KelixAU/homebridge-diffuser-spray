@@ -101,6 +101,9 @@ Restart Homebridge, then add the platform block below to the config.
 
 ## Notes and limits
 
+- HomeKit gets its answer immediately when a switch is flipped; the Bluetooth
+  work carries on in the background. That is deliberate, so Homebridge does not
+  log "slow to respond" warnings for the tile.
 - The diffuser accepts **one** Bluetooth connection at a time. While a spray is
   running, the Mi Home app on a phone cannot reach it. Outside a spray nothing
   is held.

@@ -183,19 +183,25 @@ class DiffuserSprayPlatform {
     }
   }
 
-  async handleSpraySet(value) {
+  // Both handlers return synchronously on purpose. HomeKit gets its answer
+  // immediately and the Bluetooth work carries on in the background, which is
+  // what stops Homebridge logging "slow to respond" warnings.
+  handleSpraySet(value) {
     if (!value) {
       return;
     }
-    await this.sprayOnce('manual');
-    setTimeout(() => {
-      try {
-        this.sprayService.updateCharacteristic(this.api.hap.Characteristic.On, false);
-      } catch (err) { /* accessory may be gone */ }
-    }, 1500);
+    this.sprayOnce('manual')
+      .catch((err) => this.log.error('manual spray failed: %s', err && err.message))
+      .finally(() => {
+        setTimeout(() => {
+          try {
+            this.sprayService.updateCharacteristic(this.api.hap.Characteristic.On, false);
+          } catch (err) { /* accessory may be gone */ }
+        }, 1500);
+      });
   }
 
-  async handleAutoSet(value) {
+  handleAutoSet(value) {
     if (value) {
       this.startAuto();
     } else {
