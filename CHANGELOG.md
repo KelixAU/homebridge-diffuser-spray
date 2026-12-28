@@ -3,6 +3,12 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 0.2.3 - 2026-12-28
+
+Prepared for Homebridge's automated plugin checks. No behaviour changes.
+
+- Added the `supports-hap` keyword, which the checks require alongside `homebridge-plugin`.
+
 ## 0.2.2 - 2026-12-28
 
 First version published to npm. Packaging for other people's installs, no change
