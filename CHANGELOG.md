@@ -3,6 +3,16 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 0.2.4 - 2026-12-28
+
+The published package no longer carries Python bytecode caches.
+
+- 0.2.3 was published from a working copy that had `python/__pycache__` on disk, and the `files`
+  entry for the whole `python` folder swept three `.pyc` files into the package. Homebridge's
+  checks flagged them. The `files` list now names the four Python files individually, so nothing
+  else in that folder can be published, and the bytecode was never in the repository itself.
+- No change to how a spray works.
+
 ## 0.2.3 - 2026-12-28
 
 Prepared for Homebridge's automated plugin checks. No behaviour changes.

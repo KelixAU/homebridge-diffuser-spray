@@ -1,6 +1,6 @@
 {
   "name": "homebridge-diffuser-spray",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "HomeKit controls for the Xiaomi Smart Scent Diffuser (MJXFJ03XW / BHR9290GL, MIoT model xiaomi.diffuser.xw2iv) straight over Bluetooth from the Homebridge host. No Xiaomi gateway or hub needed: a spray switch, and an auto switch that sprays every few minutes while it is on.",
   "main": "index.js",
   "keywords": [
@@ -36,7 +36,10 @@
   "files": [
     "index.js",
     "config.schema.json",
-    "python/",
+    "python/channel.py",
+    "python/miot_ble_specv2.py",
+    "python/spray.py",
+    "python/requirements.txt",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
