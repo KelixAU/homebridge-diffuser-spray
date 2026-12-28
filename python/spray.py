@@ -118,7 +118,7 @@ async def run(c, args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--address", default="AA:BB:CC:DD:EE:FF")
+    parser.add_argument("--address", required=True)
     parser.add_argument("--key-file", default="~/.config/xiaomi-diffuser/ltmk.txt")
     parser.add_argument("--state-file", default="~/.config/xiaomi-diffuser/last-spray.json")
     parser.add_argument("--gap", type=float, default=DEFAULT_GAP_MIN)

@@ -98,7 +98,7 @@ class DiffuserSprayPlatform {
     this.opts = {
       pythonPath: expandHome(this.config.pythonPath || '/home/homebridge/diffuser-key/venv/bin/python'),
       scriptPath: path.join(__dirname, 'python', 'spray.py'),
-      address: this.config.address || 'AA:BB:CC:DD:EE:FF',
+      address: this.config.address,
       keyFile: expandHome(this.config.keyFile || '/home/homebridge/.config/xiaomi-diffuser/ltmk.txt'),
       stateFile: expandHome(this.config.stateFile || '/home/homebridge/.config/xiaomi-diffuser/last-spray.json'),
       gapMinutes: Number(this.config.minGapMinutes === undefined ? 5 : this.config.minGapMinutes),
@@ -106,6 +106,14 @@ class DiffuserSprayPlatform {
       timeoutSeconds: Number(this.config.timeoutSeconds || 120),
       powerOnly: this.config.powerOnly === true,
     };
+    if (!this.opts.address) {
+      this.log.error('No "address" in the config. Put the Bluetooth address of your diffuser there, for example AA:BB:CC:DD:EE:FF.');
+      return;
+    }
+    if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(this.opts.address)) {
+      this.log.warn('"%s" does not look like a Bluetooth address. It should look like AA:BB:CC:DD:EE:FF.', this.opts.address);
+    }
+
     this.autoStateFile = expandHome(
       this.config.autoStateFile || '/home/homebridge/.config/xiaomi-diffuser/auto.json');
     this.autoIntervalMinutes = Number(

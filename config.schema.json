@@ -14,7 +14,8 @@
       "address": {
         "title": "Diffuser Bluetooth address",
         "type": "string",
-        "default": "AA:BB:CC:DD:EE:FF"
+        "placeholder": "AA:BB:CC:DD:EE:FF",
+        "description": "The address the diffuser advertises over Bluetooth. It shows up in a Bluetooth scan as xiaomi.diffuser.xw2iv. Run 'bluetoothctl' then 'scan on' on the Homebridge host, or look for the MAC in the Mi Home app."
       },
       "pythonPath": {
         "title": "Python with bleak and cryptography",
@@ -70,6 +71,8 @@
         "description": "Only for units that spray when they power on. The diffuser this was built for does not, so leave it off."
       }
     },
-    "required": []
+    "required": [
+      "address"
+    ]
   }
 }
