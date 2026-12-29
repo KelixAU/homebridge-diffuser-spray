@@ -3,6 +3,26 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 1.1.0 - 2026-12-29
+
+One switch instead of two, so the tile shows the Auto state instead of a summary.
+
+- **The manual Spray switch is gone.** The accessory now holds the Auto switch
+  and the battery. The Home app draws one tile per accessory, and with two
+  switches it summarised them as "1 On · 1 Off" whatever the plugin did, so the
+  tile never said whether auto spray was running. 1.0.0 tried marking Auto as the
+  accessory's primary service, which is a hint Home ignores for two switches of
+  the same kind, so the second switch had to go.
+- Upgrading removes the old Spray service from the cached accessory on the first
+  publish, so HomeKit does not keep a ghost switch in its database. Any automation
+  that targeted the Spray switch no longer has anything to point at; Auto is
+  untouched, same accessory, same switch.
+- Turning Auto on still sprays immediately, then every `autoIntervalMinutes`. A
+  one-off spray is a terminal command now: `python/spray.py` without
+  `--battery-only`. The README has the exact line.
+- The spray sequence, the minimum gap, the auto timer and the battery reading are
+  all unchanged.
+
 ## 1.0.0 - 2026-12-29
 
 The diffuser's battery level in HomeKit, and the version number says what the

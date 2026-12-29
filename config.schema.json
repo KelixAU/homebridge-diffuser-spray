@@ -2,7 +2,7 @@
   "pluginAlias": "DiffuserSpray",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Exposes two switches. 'Spray' makes the diffuser spray once when turned on. 'Auto' keeps spraying every few minutes while it is on, so a HomeKit presence or motion sensor can drive it. The diffuser's battery level shows in the accessory's details.",
+  "headerDisplay": "Exposes one switch. 'Auto' keeps the diffuser spraying every few minutes while it is on, so a HomeKit presence or motion sensor can drive it. The diffuser's battery level shows in the accessory's details.",
   "schema": {
     "type": "object",
     "properties": {

@@ -139,7 +139,6 @@ class DiffuserSprayPlatform {
     this.busy = false;
     this.timer = null;
     this.autoOn = false;
-    this.sprayService = null;
     this.autoService = null;
     this.batteryService = null;
     this.batteryTimer = null;
@@ -219,11 +218,17 @@ class DiffuserSprayPlatform {
       .setCharacteristic(this.api.hap.Characteristic.Model, 'xiaomi.diffuser.xw2iv')
       .setCharacteristic(this.api.hap.Characteristic.SerialNumber, this.opts.address);
 
-    this.sprayService = this.accessory.getService(this.api.hap.Service.Switch)
-      || this.accessory.addService(this.api.hap.Service.Switch, this.name);
-    this.sprayService
-      .getCharacteristic(this.api.hap.Characteristic.On)
-      .onSet((value) => this.handleSpraySet(value));
+    // 1.1.0 drops the manual Spray switch: the accessory is the auto spray now.
+    // An earlier version left a plain Switch service in the cached accessory, and
+    // HomeKit keeps a service until the accessory is republished without it, so
+    // any plain Switch still sitting there is removed on every publish.
+    const switchUuid = this.api.hap.Service.Switch.UUID;
+    const stale = this.accessory.services.filter(
+      (service) => service.UUID === switchUuid && service.subtype !== AUTO_SUBTYPE);
+    for (const service of stale) {
+      this.log.info('Removing the old manual Spray switch from the accessory.');
+      this.accessory.removeService(service);
+    }
 
     this.autoService = this.accessory.getServiceById(this.api.hap.Service.Switch, AUTO_SUBTYPE)
       || this.accessory.addService(this.api.hap.Service.Switch, this.name + ' Auto', AUTO_SUBTYPE);
@@ -241,19 +246,12 @@ class DiffuserSprayPlatform {
       this.autoService.setCharacteristic(this.api.hap.Characteristic.On, autoWasOn);
     }
 
-    // The Home app draws one tile per accessory, and that tile follows the
-    // accessory's primary service. Auto is the state worth seeing at a glance, so
-    // it is the primary service; Spray is still there inside the tile. HAP keeps
+    // The accessory has one switch and one battery. Marking the switch primary
+    // keeps the tile on the switch rather than on the battery reading. HAP keeps
     // the flag in its cached accessory database, so this only has to be set once.
     if (typeof this.autoService.setPrimaryService === 'function') {
       this.autoService.setPrimaryService(true);
     }
-
-    // Spray is a button, not a state: it is never legitimately on when the plugin
-    // starts, so a stale "on" left in HomeKit's cache is cleared here.
-    try {
-      this.sprayService.updateCharacteristic(this.api.hap.Characteristic.On, false);
-    } catch (err) { /* not published yet */ }
 
     // The battery lives on the accessory that is already there, so the service
     // only appears once there is a reading to show. A service with no reading
@@ -263,7 +261,7 @@ class DiffuserSprayPlatform {
       this.applyBattery(savedBattery, 'saved');
     }
 
-    this.log.info('Spray switch ready for %s (auto every %s min)',
+    this.log.info('Auto spray switch ready for %s (every %s min)',
       this.opts.address, this.autoIntervalMinutes);
   }
 
@@ -294,24 +292,9 @@ class DiffuserSprayPlatform {
     }
   }
 
-  // Both handlers return synchronously on purpose. HomeKit gets its answer
+  // The handler returns synchronously on purpose. HomeKit gets its answer
   // immediately and the Bluetooth work carries on in the background, which is
   // what stops Homebridge logging "slow to respond" warnings.
-  handleSpraySet(value) {
-    if (!value) {
-      return;
-    }
-    this.sprayOnce('manual')
-      .catch((err) => this.log.error('manual spray failed: %s', err && err.message))
-      .finally(() => {
-        setTimeout(() => {
-          try {
-            this.sprayService.updateCharacteristic(this.api.hap.Characteristic.On, false);
-          } catch (err) { /* accessory may be gone */ }
-        }, 1500);
-      });
-  }
-
   handleAutoSet(value) {
     if (value) {
       this.startAuto();

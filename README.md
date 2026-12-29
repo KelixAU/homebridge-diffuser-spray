@@ -12,19 +12,18 @@ Home Hub 2. This one uses the diffuser's direct Bluetooth connection instead, th
 same connection your phone uses when you stand next to it, so you do not need to
 buy a gateway at all.
 
-Two switches in HomeKit:
+One switch in HomeKit:
 
-- **Spray**: turning it on makes the diffuser spray once, then the switch turns
-  itself back off.
 - **Auto**: while it is on, the diffuser sprays once every few minutes. This is
   the one to drive from a presence or motion sensor, so the unit only scents a
-  room while someone is in it.
+  room while someone is in it. The tile shows whether it is on.
 
 And the diffuser's **battery level**, with a low-battery alert, in the same
 accessory's details. See [Battery](#battery).
 
-**Auto** is the accessory's primary service, so the tile in the Home app shows
-whether auto spray is running.
+There is no separate manual spray switch. Auto is the way the plugin sprays, and
+turning it on sprays straight away. If you want a one-off spray from a terminal,
+see [A spray without HomeKit](#a-spray-without-homekit).
 
 ## What you need
 
@@ -165,7 +164,7 @@ address under the diffuser's device information. It looks like
 
 ## How it behaves
 
-A press on **Spray** does this:
+Each spray does this:
 
 1. Connect to the diffuser and log in with the key file.
 2. Read the current power state, the spray length and the battery.
@@ -179,9 +178,9 @@ plugin switches it on first and puts it back afterwards. If the diffuser was
 already on, it only fires the action and leaves the power alone.
 
 A minimum gap between sprays is enforced with a timestamp file, so it survives a
-Homebridge restart and a manual press cannot double up with an Auto spray.
+Homebridge restart and two sprays cannot double up.
 
-Typical press to scent: about 20 seconds, most of it the Bluetooth login.
+Typical spray: about 20 seconds, most of it the Bluetooth login.
 
 **Auto** sprays immediately when you turn it on, then again every
 `autoIntervalMinutes` while it stays on. Turn it off and the timer stops. Its
@@ -217,7 +216,7 @@ diffuser accessory's details in the Home app, with HomeKit's low battery alert a
   straight away rather than showing 0%.
 
 Two things to expect. HomeKit does not give a battery its own tile: the level is
-in the accessory's details, not printed on the Spray switch. And until the first
+in the accessory's details, not printed on the switch. And until the first
 reading arrives there is no battery shown at all, on purpose: a battery service
 with no value would claim 0% and set off a low battery alert that is not true.
 
@@ -230,6 +229,22 @@ PLUGIN="$(npm root -g)/homebridge-diffuser-spray"
   --address AA:BB:CC:DD:EE:FF \
   --key-file ~/.config/xiaomi-diffuser/ltmk.txt --battery-only
 ```
+
+## A spray without HomeKit
+
+With no manual switch, a one-off spray is a terminal command on the Homebridge
+machine. Leave out `--battery-only` and the script sprays once, then exits:
+
+```bash
+PLUGIN="$(npm root -g)/homebridge-diffuser-spray"
+/home/homebridge/diffuser-key/venv/bin/python "$PLUGIN/python/spray.py" \
+  --address AA:BB:CC:DD:EE:FF \
+  --key-file ~/.config/xiaomi-diffuser/ltmk.txt
+```
+
+It prints what it is doing, including the battery, and it keeps a 5 minute gap
+between sprays by default. Pass `--gap <minutes>` to match your `minGapMinutes`,
+or `--gap 0` to ignore the gap.
 
 ## Which model this fits
 
@@ -259,8 +274,8 @@ homebridge-miot takes: the unit reaches Homebridge through the gateway, not
 through the Homebridge machine's Bluetooth.
 
 This plugin is the route without one. No extra hardware, the unit talks to the
-machine it is already near, and you get the spray-on-demand switch and the
-occupancy-driven Auto switch described above.
+machine it is already near, and you get the occupancy-driven Auto switch
+described above.
 
 ## Limits
 
@@ -272,14 +287,13 @@ occupancy-driven Auto switch described above.
   back to 20.
 - With Auto at 5 minutes you get a spray every 5 minutes while a room is
   occupied, which is a lot of scent. 10 or 15 is gentler.
-- HomeKit gets its answer immediately when a switch is flipped; the Bluetooth
+- HomeKit gets its answer immediately when the switch is flipped; the Bluetooth
   work carries on in the background. That is deliberate, so Homebridge does not
   log "slow to respond" warnings for the tile.
-- The Home app draws one tile per accessory and follows the primary service,
-  which here is Auto. Some versions still print a combined "1 On · 1 Off"
-  summary for an accessory with two switches; that is HomeKit's own rendering of
-  a multi-service accessory, not the plugin. The accessory's settings in the Home
-  app also offer **Show as Separate Tiles** if you would rather have two.
+- One accessory, one switch. An earlier version also had a manual Spray switch in
+  the same accessory, and the Home app then drew the tile as a "1 On · 1 Off"
+  summary of the two. The manual switch is gone, so the tile is just the Auto
+  state.
 
 ## Troubleshooting
 
@@ -288,8 +302,9 @@ occupancy-driven Auto switch described above.
   it.
 - `cannot read the key`: `keyFile` is missing, or the file is not 64 hex
   characters. Re-run the key step.
-- The Spray switch flips back to off after about a second and a half. That is the
-  design: it is a button, not a state.
+- The old **Spray** switch disappears after updating to 1.1.0. That is on
+  purpose: the accessory is the Auto switch now. If the Home app still shows it
+  after the update, restart the child bridge once.
 - `skipped: minimum gap has not passed` in the log is the `minGapMinutes` guard
   doing its job.
 - **Auto reads on but nothing sprays.** From 1.0.0 the Auto tile follows the saved
