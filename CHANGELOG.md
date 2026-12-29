@@ -3,6 +3,12 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 0.2.5 - 2026-12-29
+
+The README now carries the Homebridge certification badge. No code changes.
+
+- A "Certified by Homebridge" badge at the top of the README. Homebridge certified the plugin on 29 December 2026, and the badge always shows the result of the newest version.
+
 ## 0.2.4 - 2026-12-28
 
 The published package no longer carries Python bytecode caches.

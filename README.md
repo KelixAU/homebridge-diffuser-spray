@@ -1,5 +1,7 @@
 # homebridge-diffuser-spray
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-diffuser-spray.json&style=flat&logo=homebridge&logoColor=white&label=)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 **No Xiaomi gateway. No hub.** If the machine running Homebridge has Bluetooth,
 this plugin talks straight to the Xiaomi Smart Scent Diffuser. Nothing in the
 middle.
