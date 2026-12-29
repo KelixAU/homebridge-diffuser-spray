@@ -6,11 +6,21 @@
 this plugin talks straight to the Xiaomi Smart Scent Diffuser. Nothing in the
 middle.
 
-That is the point of it. Xiaomi's own app, and the Homebridge plugin that covers
-this diffuser, reach it through a Xiaomi Bluetooth gateway such as the Mi Smart
-Home Hub 2. This one uses the diffuser's direct Bluetooth connection instead, the
-same connection your phone uses when you stand next to it, so you do not need to
-buy a gateway at all.
+## Why this plugin
+
+- **No hub and no cloud account.** The diffuser is reached over Bluetooth from the
+  machine running Homebridge, which is the thing Mi Home needs a Xiaomi gateway
+  for.
+- **Real HomeKit automations and triggers.** Presence, a scene, a schedule, a
+  motion sensor: anything HomeKit can trigger turns the diffuser on and off.
+- **Status where you already look.** Whether it is running, and its battery level,
+  sit in the Home app beside everything else instead of in a separate app.
+
+Xiaomi's own app, and the other Homebridge plugin for this diffuser, reach it
+through a Xiaomi Bluetooth gateway such as the Mi Smart Home Hub 2. This one uses
+the diffuser's direct Bluetooth connection instead, the same connection your phone
+uses when you stand next to it, so there is no gateway to buy and no Xiaomi
+account in the loop at run time.
 
 One switch in HomeKit:
 
