@@ -8,7 +8,15 @@ If it is already on, fire the action and leave the power alone.
 --power-only skips the action and just does the power cycle, for units that
 spray as they come on.
 
-Exit codes: 0 sprayed, 3 skipped because the minimum gap has not passed, 1 failed.
+--battery-only does none of that: it connects, reads the battery level and
+charging state, prints them, and exits. No spray, no gap check, no state file.
+
+Every run also reports the battery: the state read that happens before a spray
+already asks for it, so it costs nothing extra, and the last line printed is a
+machine-readable reading for the Homebridge plugin to pick up.
+
+Exit codes: 0 sprayed or read, 3 skipped because the minimum gap has not passed,
+1 failed.
 """
 import argparse
 import asyncio
@@ -21,8 +29,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 PROP_POWER = (2, 2)
 PROP_SPRAY_TIME = (2, 3)
+PROP_BATTERY = (5, 1)
+PROP_CHARGING = (5, 2)
 QUICK_SPRAY = (4, 1)
 BOOL = 0x0001
+CHARGING_TEXT = {1: "charging", 2: "not charging", 3: "not chargeable"}
 DEFAULT_GAP_MIN = 5
 DEFAULT_SETTLE = 2.0
 EXTRA_AFTER_SPRAY = 4.0
@@ -30,6 +41,10 @@ EXTRA_AFTER_SPRAY = 4.0
 
 def log(msg):
     print(msg, flush=True)
+
+
+def as_int(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def load_key(path):
@@ -62,18 +77,51 @@ def remember(state_path, stamp):
         log("warning: could not write the state file: %s" % exc)
 
 
-async def dose(c, spray_seconds=0.0, settle=DEFAULT_SETTLE, power_only=False):
-    """Run one dose. Returns True if the unit accepted the spray action."""
-    reply = await c.req(c.get_pkt(0x7801, [PROP_POWER, PROP_SPRAY_TIME]), 0x7801, 1, timeout=6.0)
-    if reply is None:
-        raise RuntimeError("no answer when reading the unit state")
+def read_props(reply):
+    """Turn a GetPropertyResp into {(siid, piid): value} for the ones that came back ok."""
     state = {}
     for prop in reply.get("props", []):
         if len(prop) == 5 and prop[2] == "ok":
             state[(prop[0], prop[1])] = prop[4]
+    return state
+
+
+async def read_state(c, props, tid=0x7801, timeout=6.0):
+    reply = await c.req(c.get_pkt(tid, props), tid, 1, timeout=timeout)
+    if reply is None:
+        raise RuntimeError("no answer when reading the unit state")
+    return read_props(reply)
+
+
+def report_battery(state):
+    """Print the battery reading: a line for a human, then a line to parse.
+
+    Returns the reading as a dict, or None when the unit did not report a level.
+    """
+    level = as_int(state.get(PROP_BATTERY))
+    charging = as_int(state.get(PROP_CHARGING))
+    if level is None:
+        log("battery: the unit did not report a level")
+        return None
+    log("battery: %d%% (%s)" % (level, CHARGING_TEXT.get(charging, "charge state unknown")))
+    reading = {"level": level, "charging": charging}
+    log("battery-json: %s" % json.dumps(reading))
+    return reading
+
+
+async def dose(c, spray_seconds=0.0, settle=DEFAULT_SETTLE, power_only=False):
+    """Run one dose. Returns True if the unit accepted the spray action."""
+    try:
+        state = await read_state(c, [PROP_POWER, PROP_SPRAY_TIME, PROP_BATTERY, PROP_CHARGING])
+    except RuntimeError:
+        # A unit whose spec has no battery service may refuse the whole read.
+        # The spray matters more than the reading, so ask for the two it needs.
+        log("no answer to the combined read, retrying without the battery")
+        state = await read_state(c, [PROP_POWER, PROP_SPRAY_TIME])
     was_on = bool(state.get(PROP_POWER))
     device_seconds = state.get(PROP_SPRAY_TIME)
     log("state: power=%s spray_time=%s" % (was_on, device_seconds))
+    report_battery(state)
 
     if not was_on:
         log("switching on")
@@ -116,6 +164,19 @@ async def run(c, args):
             pass
 
 
+async def run_battery(c):
+    """Connect, read the battery, disconnect. Returns the reading or None."""
+    await c.connect()
+    log("logged in")
+    try:
+        return report_battery(await read_state(c, [PROP_BATTERY, PROP_CHARGING]))
+    finally:
+        try:
+            await c.close()
+        except Exception:
+            pass
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--address", required=True)
@@ -125,12 +186,14 @@ def main():
     parser.add_argument("--spray-seconds", type=float, default=0.0)
     parser.add_argument("--settle", type=float, default=DEFAULT_SETTLE)
     parser.add_argument("--power-only", action="store_true")
+    parser.add_argument("--battery-only", action="store_true")
     args = parser.parse_args()
 
-    wait = gap_remaining(args.state_file, args.gap)
-    if wait > 0:
-        log("skipped: %d of the %g minute gap left" % (round(wait / 60.0), args.gap))
-        return 3
+    if not args.battery_only:
+        wait = gap_remaining(args.state_file, args.gap)
+        if wait > 0:
+            log("skipped: %d of the %g minute gap left" % (round(wait / 60.0), args.gap))
+            return 3
 
     try:
         key = load_key(args.key_file)
@@ -143,6 +206,14 @@ def main():
     client = Client(args.address, key)
     client.log = lambda *a, **k: None
     log("connecting to %s" % args.address)
+    if args.battery_only:
+        try:
+            reading = asyncio.run(run_battery(client))
+        except Exception as exc:
+            log("FAILED: %s: %s" % (type(exc).__name__, exc))
+            return 1
+        return 0 if reading else 1
+
     try:
         accepted = asyncio.run(run(client, args))
     except Exception as exc:

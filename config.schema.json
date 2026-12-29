@@ -2,7 +2,7 @@
   "pluginAlias": "DiffuserSpray",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Exposes two switches. 'Spray' makes the diffuser spray once when turned on. 'Auto' keeps spraying every few minutes while it is on, so a HomeKit presence or motion sensor can drive it.",
+  "headerDisplay": "Exposes two switches. 'Spray' makes the diffuser spray once when turned on. 'Auto' keeps spraying every few minutes while it is on, so a HomeKit presence or motion sensor can drive it. The diffuser's battery level shows in the accessory's details.",
   "schema": {
     "type": "object",
     "properties": {
@@ -38,6 +38,19 @@
         "type": "string",
         "default": "/home/homebridge/.config/xiaomi-diffuser/auto.json",
         "description": "Remembers whether Auto was on, so it resumes after a Homebridge restart."
+      },
+      "batteryStateFile": {
+        "title": "Battery reading file",
+        "type": "string",
+        "default": "/home/homebridge/.config/xiaomi-diffuser/battery.json",
+        "description": "The last battery level and charging state, so the reading is there immediately after a Homebridge restart."
+      },
+      "batteryPollHours": {
+        "title": "Check the battery every this many hours",
+        "type": "number",
+        "default": 6,
+        "minimum": 0,
+        "description": "Each check is a real Bluetooth session of about 20 seconds, so 6 hours is plenty. 0 turns the timer off: the level then only updates when the diffuser sprays."
       },
       "minGapMinutes": {
         "title": "Minimum minutes between sprays",

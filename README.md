@@ -20,6 +20,12 @@ Two switches in HomeKit:
   the one to drive from a presence or motion sensor, so the unit only scents a
   room while someone is in it.
 
+And the diffuser's **battery level**, with a low-battery alert, in the same
+accessory's details. See [Battery](#battery).
+
+**Auto** is the accessory's primary service, so the tile in the Home app shows
+whether auto spray is running.
+
 ## What you need
 
 - A Xiaomi Smart Scent Diffuser, added in the Mi Home app on your phone, in
@@ -120,8 +126,10 @@ Add this to the Homebridge config. Only `address` has to be changed:
       "keyFile": "/home/homebridge/.config/xiaomi-diffuser/ltmk.txt",
       "stateFile": "/home/homebridge/.config/xiaomi-diffuser/last-spray.json",
       "autoStateFile": "/home/homebridge/.config/xiaomi-diffuser/auto.json",
+      "batteryStateFile": "/home/homebridge/.config/xiaomi-diffuser/battery.json",
       "minGapMinutes": 5,
-      "autoIntervalMinutes": 5
+      "autoIntervalMinutes": 5,
+      "batteryPollHours": 6
     }
   ]
 }
@@ -140,6 +148,8 @@ the paths explicitly.
 | `keyFile` | /home/homebridge/.config/xiaomi-diffuser/ltmk.txt | Login key, read at run time |
 | `stateFile` | /home/homebridge/.config/xiaomi-diffuser/last-spray.json | Last-spray timestamp |
 | `autoStateFile` | /home/homebridge/.config/xiaomi-diffuser/auto.json | Auto on or off, across restarts |
+| `batteryStateFile` | /home/homebridge/.config/xiaomi-diffuser/battery.json | Last battery reading, across restarts |
+| `batteryPollHours` | 6 | Hours between battery checks; 0 means only on a spray |
 | `minGapMinutes` | 5 | Minimum gap between any two sprays |
 | `autoIntervalMinutes` | same as gap | How often Auto sprays |
 | `spraySeconds` | 0 | 0 uses the length the diffuser reports |
@@ -158,7 +168,7 @@ address under the diffuser's device information. It looks like
 A press on **Spray** does this:
 
 1. Connect to the diffuser and log in with the key file.
-2. Read the current power state and the spray length.
+2. Read the current power state, the spray length and the battery.
 3. If it is off: switch it on, wait two seconds.
 4. Fire the quick-spray action (siid 4, aiid 1).
 5. Wait for the spray to finish.
@@ -184,6 +194,42 @@ The automations people usually build:
 
 Those automations need a HomeKit home hub and a motion or presence sensor. The
 plugin itself needs neither; it only needs Bluetooth.
+
+## Battery
+
+The diffuser is rechargeable (USB-C, Xiaomi rates it at about 50 days a charge at
+the lowest spray setting), and it reports its battery over the same Bluetooth
+connection the plugin already uses. The level and charging state appear in the
+diffuser accessory's details in the Home app, with HomeKit's low battery alert at
+20% or below.
+
+- A spray updates the level for free. The state read the plugin already does
+  before spraying now asks for the battery at the same time, so there is no extra
+  Bluetooth work.
+- Otherwise the plugin checks every `batteryPollHours` hours, 6 by default. Set it
+  to `0` and the level only moves when the diffuser sprays.
+- Each check is a real session of about 20 seconds, most of it the login, and the
+  diffuser only takes one connection at a time. That is why the default is hours
+  rather than minutes.
+- The level comes in 5% steps, and the charge state reads "not charging" unless it
+  is on the cable.
+- The last reading is saved, so after a Homebridge restart the level is there
+  straight away rather than showing 0%.
+
+Two things to expect. HomeKit does not give a battery its own tile: the level is
+in the accessory's details, not printed on the Spray switch. And until the first
+reading arrives there is no battery shown at all, on purpose: a battery service
+with no value would claim 0% and set off a low battery alert that is not true.
+
+To see the reading from a terminal on the Homebridge machine, without spraying
+anything. It needs the path to the installed plugin's `python` folder:
+
+```bash
+PLUGIN="$(npm root -g)/homebridge-diffuser-spray"
+/home/homebridge/diffuser-key/venv/bin/python "$PLUGIN/python/spray.py" \
+  --address AA:BB:CC:DD:EE:FF \
+  --key-file ~/.config/xiaomi-diffuser/ltmk.txt --battery-only
+```
 
 ## Which model this fits
 
@@ -218,9 +264,9 @@ occupancy-driven Auto switch described above.
 
 ## Limits
 
-- The diffuser accepts **one** Bluetooth connection at a time. While a spray is
-  running, the Mi Home app on your phone cannot reach it. Outside a spray nothing
-  is held.
+- The diffuser accepts **one** Bluetooth connection at a time. While a spray or a
+  battery check is running, the Mi Home app on your phone cannot reach it.
+  Outside those it is left alone.
 - Its own timed spray keeps running whenever the unit is on, at 10, 15 or 20
   minutes. There is no way to switch that off; the unit clamps any other interval
   back to 20.
@@ -229,6 +275,11 @@ occupancy-driven Auto switch described above.
 - HomeKit gets its answer immediately when a switch is flipped; the Bluetooth
   work carries on in the background. That is deliberate, so Homebridge does not
   log "slow to respond" warnings for the tile.
+- The Home app draws one tile per accessory and follows the primary service,
+  which here is Auto. Some versions still print a combined "1 On · 1 Off"
+  summary for an accessory with two switches; that is HomeKit's own rendering of
+  a multi-service accessory, not the plugin. The accessory's settings in the Home
+  app also offer **Show as Separate Tiles** if you would rather have two.
 
 ## Troubleshooting
 
@@ -241,6 +292,14 @@ occupancy-driven Auto switch described above.
   design: it is a button, not a state.
 - `skipped: minimum gap has not passed` in the log is the `minGapMinutes` guard
   doing its job.
+- **Auto reads on but nothing sprays.** From 1.0.0 the Auto tile follows the saved
+  state file, so if it is on, the timer is running. Look for `[auto]` lines in the
+  log: a `spray failed` line there is a Bluetooth problem, not a scheduling one.
+  Turning Auto off and on again forces a spray straight away.
+- **No battery shown.** Nothing is published until the first reading arrives. If
+  the level never appears, run the `--battery-only` command above and read what it
+  prints: it names the failure, usually the key file or the unit being out of
+  range.
 - A spray that fails with a Bluetooth error usually means the unit is out of
   range, flat, or the Mi Home app is holding the connection.
 

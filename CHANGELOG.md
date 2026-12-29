@@ -3,6 +3,50 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 1.0.0 - 2026-12-29
+
+The diffuser's battery level in HomeKit, and the version number says what the
+plugin is: certified by Homebridge, and doing the whole job it set out to do.
+
+- **Battery level and charging state.** The diffuser reports both over the same
+  Bluetooth connection the plugin already opens, so a spray now costs nothing
+  extra: the state read it does before spraying asks for the battery at the same
+  time. Level and charge state go into a Battery service on the existing
+  accessory, with a low-battery alert at 20% or below. HomeKit shows this in the
+  accessory's details rather than as a tile of its own.
+- **A refresh on its own, every 6 hours by default.** `batteryPollHours` sets how
+  often the plugin opens its own short session just to read the battery; `0`
+  turns the timer off so the level only moves when the diffuser sprays. Each
+  check is a real Bluetooth session of about 20 seconds, and the diffuser takes
+  one connection at a time, so the timer is deliberately unhurried.
+- **The last reading survives a restart**, in `batteryStateFile`, so the level is
+  there immediately instead of reading 0% until the next spray. If there has
+  never been a reading, the Battery service is not published at all: a service
+  with no value would claim 0% and raise a low battery that is not true.
+- **The Auto tile now matches the timer.** `publish()` sets the Auto switch from
+  the saved state file. Before this, HomeKit remembered the tile's last value
+  while the plugin decided from the file, so after a restart the tile could read
+  on with nothing running. That was the cause of a "why is it not spraying"
+  report on 29 December: no spray lines in the log, and no timer to spray.
+- **A repeated On no longer restarts the Auto timer.** The Home app can send the
+  same On several times in one second (it did on 29 December: four
+  "Auto spray on, every 15 minutes." lines at 11:44:02). Each one re-entered
+  `startAuto()`, which cleared the timer and started a fresh 15-minute interval,
+  so every repeat pushed the next spray further out and fired a throwaway spray
+  attempt that the busy check then skipped. `startAuto()` now returns early when
+  Auto is already on with a timer running.
+- **The tile follows Auto.** The Auto switch is now the accessory's primary
+  service, so the Home app's tile for the diffuser shows the auto-spray state
+  rather than choosing between two switches on its own. HomeKit draws one tile
+  per accessory and follows the service marked primary; HAP stores that flag in
+  its cached accessory database. Spray is still inside the tile. A stale "on"
+  left in HomeKit's cache for the Spray button is cleared when the plugin starts,
+  since Spray is a button and is never on at rest.
+- `python/spray.py` gains `--battery-only`: connect, read the two battery
+  properties, print them, exit. No spray, no minimum-gap check, no state file.
+  Every run prints the reading as a machine-readable last line either way.
+- No change to the spray sequence itself.
+
 ## 0.2.5 - 2026-12-29
 
 The README now carries the Homebridge certification badge. No code changes.
