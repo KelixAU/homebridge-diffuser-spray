@@ -3,6 +3,13 @@
 Newest first. One entry per version, and every version gets a tagged GitHub
 release with these notes.
 
+## 1.1.1 - 2027-01-02
+
+The Homebridge UI's Donate button now has somewhere to go.
+
+- A `funding` field in `package.json`, pointing at the Bitcoin address published in the DPIShield README. The plugin is Certified by Homebridge, so the UI shows the Donate button beside it, and the address opens at mempool.space where it can be copied or scanned.
+- Nothing else changed: the spray sequence, the auto timer, the battery reading and the single Auto switch are as they were in 1.1.0.
+
 ## 1.1.0 - 2026-12-29
 
 One switch instead of two, so the tile shows the Auto state instead of a summary.
